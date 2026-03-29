@@ -1,7 +1,7 @@
 from datetime import date
 import tkinter as tk
 from unicodedata import name
-from corecode import add_task, update_task_status, get_task_by_id, get_tasks, delete_task, update_name, update_description, update_repetition, update_task_status,update_date, get_tasks_groups
+from corecode import get_connection,add_task, update_task_status, get_task_by_id, get_tasks, delete_task, update_name, update_description, update_repetition, update_task_status,update_date, get_tasks_groups
 from tkinter import ttk
 from tkcalendar import DateEntry
 
@@ -81,6 +81,44 @@ btn_add = tk.Button(
 btn_refresh.pack(side="right", padx=20, pady=10)
 btn_add.pack(side="right", padx=10, pady=10)  
 
+def count_future_tasks(group_id):
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT COUNT(*) 
+        FROM task_groups
+        WHERE group_id = %s AND due_date >= CURDATE()
+    """, (group_id,))
+
+    count = cursor.fetchone()[0]
+
+    cursor.close()
+    conn.close()
+
+    return count
+
+def ensure_future_tasks(name, descriptions, group_id):
+    MIN_TASKS = 10
+
+    future_count = count_future_tasks(group_id)
+
+    if future_count < MIN_TASKS:
+        missing = MIN_TASKS - future_count
+
+        conn = get_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT MAX(due_date)
+            FROM tasks
+            WHERE group_id = %s
+        """, (group_id,))
+
+        last_date = cursor.fetchone()[0]
+
+        if last_date is None:
+            return  # nenhuma base ainda
 
 
 def repetition_options():
@@ -230,8 +268,10 @@ def on_task_select(event):
         update_description(id, entry_desc.get())
         update_repetition(id, combo_repetition.get())
         update_date(id, date_entry.get_date())
-        if combo_status.get() == "✔️ Done" and status == 0 or combo_status.get() == "⏳ Pending" and status == 1:
-            update_task_status(id)
+        if combo_status.get() == "✔️ Done" and status == 0:
+            update_task_status(id, 1)
+        elif combo_status.get() == "⏳ Pending" and status == 1:
+            update_task_status(id, 0)
         refresh_tasks()
         popup.destroy()
 

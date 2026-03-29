@@ -9,6 +9,8 @@
 --     deleted BOOLEAN DEFAULT FALSE
 -- );
 
+
+
 -- ALTER TABLE tasks
 -- ADD COLUMN date DATE;
 -- ALTER TABLE tasks

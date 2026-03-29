@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import mysql.connector
 
@@ -44,14 +44,17 @@ def get_tasks():
     connection.close()
     return tasks
 
-def update_lastupdate(task_id):
-    connection = get_connection()
-    cursor = connection.cursor()
-    sql = "UPDATE tasks SET lastupdate = NOW() WHERE id = %s"
-    cursor.execute(sql, (task_id,))
-    connection.commit()
-    cursor.close()
-    connection.close()
+def calculate_next_date(current_date, repetition):
+    if repetition == 'daily':
+        return current_date + timedelta(days=1)
+    elif repetition == 'weekly':
+        return current_date + timedelta(days=7)
+    elif repetition == 'monthly':
+        return current_date + timedelta(days=30)
+    elif repetition == 'yearly':
+        return current_date + timedelta(days=365)
+    else:
+        return current_date
 
 def get_task_by_id(task_id):
     connection = get_connection()
@@ -78,7 +81,7 @@ def show_task_by_id(task_id):
     else:
         print(f"No task found with ID {task_id}")
 
-def update_task_status(task_id):
+def update_task_status(task_id, new_status):
     task = get_task_by_id(task_id)
     if not task:
         print(f"No task found with ID {task_id}")
@@ -87,8 +90,6 @@ def update_task_status(task_id):
     connection = get_connection()
     cursor = connection.cursor()
     
-    # Toggle status: if 0 (False), set to 1 (True); if 1 (True), set to 0 (False)
-    new_status = 1 if task[3] == 0 else 0
     sql = "UPDATE tasks SET status = %s, lastupdate = NOW() WHERE id = %s"
     values = (new_status, task_id)
     cursor.execute(sql, values)
@@ -96,6 +97,12 @@ def update_task_status(task_id):
     connection.commit()
     cursor.close()
     connection.close()
+    
+    # If marking as done and has repetition, create next task
+    if new_status == 1 and task[5] != 'none':
+        next_date = calculate_next_date(task[8], task[5])
+        add_task(task[1], task[2], task[5], next_date)
+    
     print(f"Task {task_id} status updated to {new_status}")
 
 
