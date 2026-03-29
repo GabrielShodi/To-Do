@@ -11,6 +11,9 @@ def get_connection():
     port=3306
 )
 
+
+
+
 def get_tasks_groups():
     connection = get_connection()
     cursor = connection.cursor()
